@@ -27,10 +27,49 @@ export interface Roast {
   repo_feedback: RepoFeedback[]
 }
 
+/** One checkable statement about the profile. Claims refer to these by id. */
+export interface Fact {
+  id: string
+  text: string
+}
+
+/** For every `boolean | null`, null means "unknown", not "no". */
+export interface RepoSignals {
+  name: string
+  html_url: string
+  stars: number
+  archived: boolean
+  languages: string[] | null
+  is_empty: boolean | null
+  readme_status: 'found' | 'missing' | 'unknown'
+  has_tests: boolean | null
+  has_ci: boolean | null
+  has_license: boolean | null
+  live_link: string | null
+  last_commit: string | null
+}
+
+export interface Check {
+  id: string
+  label: string
+  points: number | null
+  max_points: number
+  detail: string
+}
+
+export interface CategoryScore {
+  id: string
+  label: string
+  weight: number
+  score: number | null
+  checks: Check[]
+}
+
 export interface RoastResponse {
   tone: Tone
-  signals: { profile: { login: string } }
-  scores: { overall: number | null }
+  signals: { profile: { login: string }; repos: RepoSignals[] }
+  scores: { overall: number | null; categories: CategoryScore[] }
+  facts: Fact[]
   roast: Roast
   model: string
   created_at: string

@@ -12,6 +12,13 @@
   --danger-tint: light-dark(#ffebe9, #2a1619);
   --focus: light-dark(#0969da, #4493f8);
 
+  /* The greens of a contribution graph, from empty to full. */
+  --square-0: light-dark(#e4e8ec, #262d36);
+  --square-1: light-dark(#9be9a8, #0e4429);
+  --square-2: light-dark(#40c463, #006d32);
+  --square-3: light-dark(#2c974b, #26a641);
+  --square-4: light-dark(#216e39, #39d353);
+
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --radius: 6px;
 
@@ -273,25 +280,374 @@ button {
 
 /* Result */
 
-.preview h2 {
-  font-size: 1.5rem;
+.muted,
+.note {
+  color: var(--muted);
+}
+
+.note {
+  font-size: 0.875rem;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.result {
+  display: grid;
+  gap: 2.5rem;
+  margin-top: 1.5rem;
+}
+
+/* Lets long words wrap instead of stretching the page. */
+.result > * {
+  min-width: 0;
+}
+
+.result h2 {
+  scroll-margin-top: 1.5rem;
+  font-size: 1.75rem;
   line-height: 1.25;
 }
 
-.preview h2:focus {
+.result h2:focus {
   outline: none;
 }
 
-.preview ul {
+.result h3 {
+  margin: 0 0 0.75rem;
+  font-size: 1.25rem;
+}
+
+.result h2 + .scoreboard {
+  margin-top: -1rem;
+}
+
+.scoreboard {
   display: grid;
-  gap: 0.75rem;
-  margin: 1rem 0 0;
+  grid-template-columns: auto 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.overall {
+  display: grid;
+}
+
+.overall-number {
+  font-size: 5.5rem;
+  font-weight: 800;
+  line-height: 0.95;
+  letter-spacing: -0.04em;
+}
+
+.category {
+  border-bottom: 1px solid var(--line);
+}
+
+.category summary {
+  display: grid;
+  grid-template-columns: 1fr auto 2.25rem;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.5rem 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.category summary::-webkit-details-marker {
+  display: none;
+}
+
+.category-label::before {
+  display: inline-block;
+  width: 1em;
+  color: var(--muted);
+  content: '+';
+}
+
+.category[open] .category-label::before {
+  content: '−';
+}
+
+.category summary:hover .category-label {
+  text-decoration: underline;
+}
+
+.category-score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.squares {
+  display: flex;
+  gap: 3px;
+}
+
+.squares > span {
+  width: 14px;
+  height: 14px;
+  background: var(--square-0);
+  border-radius: 3px;
+}
+
+.squares > [data-shade='1'] {
+  background: var(--square-1);
+}
+
+.squares > [data-shade='2'] {
+  background: var(--square-2);
+}
+
+.squares > [data-shade='3'] {
+  background: var(--square-3);
+}
+
+.squares > [data-shade='4'] {
+  background: var(--square-4);
+}
+
+.squares-unknown {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.category ul {
+  display: grid;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.25rem 0 0.9rem 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+  list-style: none;
+}
+
+.category li {
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+
+.category strong {
+  font-weight: 600;
+  color: var(--text);
+}
+
+.points {
+  flex-shrink: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.scoreboard .note {
+  margin-top: 0.75rem;
+}
+
+.claims {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.claims > li {
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.roast-lines > li > p {
+  font-size: 1.375rem;
+  font-weight: 600;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+.evidence {
+  margin-top: 0.25rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.evidence summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.evidence summary:hover {
+  color: var(--text);
+}
+
+.evidence ul {
+  margin: 0.25rem 0 0;
   padding-left: 1.25rem;
+  overflow-wrap: anywhere;
+}
+
+.section-heading {
+  display: flex;
+  gap: 1rem;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.fixes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.fix {
+  padding: 1rem;
+}
+
+.fix + .fix {
+  border-top: 1px solid var(--line);
+}
+
+.fix label {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.75rem;
+  align-items: baseline;
+  cursor: pointer;
+}
+
+.fix input {
+  width: 1.1rem;
+  height: 1.1rem;
+  margin: 0;
+  accent-color: var(--square-3);
+  transform: translateY(0.15rem);
+}
+
+.fix-title {
+  font-weight: 600;
+}
+
+.fix.done .fix-title {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.effort {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.fix-body {
+  display: grid;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding-left: 1.85rem;
+}
+
+.fix.done .fix-body {
+  display: none;
+}
+
+.repos {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.repo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.repo h4 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.repo a {
+  color: var(--focus);
+}
+
+.repo h4 a:not(:hover) {
+  text-decoration: none;
+}
+
+.repo-facts {
+  margin-top: -0.5rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* Keeps the signals of neighbouring cards on the same line. */
+.signals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.9rem;
+  margin: auto 0 0;
+  padding: 0;
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.signals [data-answer='no'],
+.signals [data-answer='unknown'] {
+  color: var(--muted);
+}
+
+.signals [data-answer='yes'] > :first-child {
+  color: var(--square-3);
+}
+
+.signals [data-answer='no'] > :first-child {
+  color: var(--danger);
+}
+
+.live-link {
+  width: fit-content;
+  font-size: 0.875rem;
 }
 
 @media (max-width: 40rem) {
   .tones {
     grid-template-columns: repeat(2, 1fr);
+  }
+
+  .scoreboard,
+  .repos {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .category summary {
+    gap: 0.6rem;
+  }
+
+  .squares > span {
+    width: 11px;
+    height: 11px;
+  }
+
+  .roast-lines > li > p {
+    font-size: 1.2rem;
+  }
+
+  .fix label {
+    grid-template-columns: auto 1fr;
+  }
+
+  .effort {
+    grid-column: 2;
   }
 
   .zone-submit,

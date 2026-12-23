@@ -1,0 +1,123 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import App from './App'
+import { RESULT } from './test-data'
+
+const fetchMock = vi.fn<typeof fetch>()
+
+/** What the fake server does when a roast is requested. */
+let answerRoast: (init: RequestInit) => Promise<Response>
+
+beforeEach(() => {
+  fetchMock.mockReset()
+  fetchMock.mockImplementation((url, init) =>
+    String(url).endsWith('/api/health')
+      ? Promise.resolve(Response.json({ status: 'ok' }))
+      : answerRoast(init!),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
+
+function roastRequests(): unknown[] {
+  return fetchMock.mock.calls
+    .filter(([url]) => String(url).endsWith('/api/roasts'))
+    .map(([, init]) => JSON.parse(String(init?.body)))
+}
+
+function submit(username: string) {
+  fireEvent.change(screen.getByLabelText(/GitHub username/), { target: { value: username } })
+  fireEvent.click(screen.getByRole('button', { name: 'Roast this profile' }))
+}
+
+function failWith(status: number, body: object) {
+  answerRoast = async () => Response.json(body, { status })
+}
+
+test('sends one request with only the chosen tone, then shows the result', async () => {
+  answerRoast = async () => Response.json(RESULT)
+  render(<App />)
+
+  fireEvent.click(screen.getByLabelText(/Savage/))
+  submit(' octocat ')
+
+  await screen.findByRole('heading', { name: /review of sam/ })
+  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'savage' }])
+})
+
+test('honest is the default tone', async () => {
+  answerRoast = async () => Response.json(RESULT)
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByRole('heading', { name: /review of sam/ })
+  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'honest' }])
+})
+
+test('a wrong username is reported at the field, which gets the focus', async () => {
+  failWith(404, { code: 'user_not_found', message: 'No such user.', retry_at: null })
+  render(<App />)
+
+  submit('nobody')
+
+  await screen.findByText('No such user.')
+  const input = screen.getByLabelText(/GitHub username/)
+  expect(document.activeElement).toBe(input)
+  expect(input.getAttribute('aria-invalid')).toBe('true')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+})
+
+test('other errors can be retried with the same input', async () => {
+  failWith(503, { code: 'ai_unavailable', message: 'Busy.', retry_at: null })
+  render(<App />)
+  submit('octocat')
+  await screen.findByText('The AI is busy')
+
+  answerRoast = async () => Response.json(RESULT)
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
+
+  await screen.findByRole('heading', { name: /review of sam/ })
+  const [first, second] = roastRequests()
+  expect(second).toEqual(first)
+})
+
+test('explains when the server cannot be reached', async () => {
+  answerRoast = () => Promise.reject(new TypeError('Failed to fetch'))
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByText("Can't reach the server")
+})
+
+test('survives an answer that is not JSON', async () => {
+  answerRoast = async () => new Response('<html>Bad gateway</html>', { status: 502 })
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByText('The server answered with status 502.')
+})
+
+test('cancel stops waiting and shows no error', async () => {
+  let signal: AbortSignal | null | undefined
+  answerRoast = (init) => {
+    signal = init.signal
+    return new Promise((_, reject) => {
+      signal?.addEventListener('abort', () => reject(signal?.reason))
+    })
+  }
+  render(<App />)
+  submit('octocat')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+  expect(signal?.aborted).toBe(true)
+  await screen.findByRole('button', { name: 'Roast this profile' })
+  expect(screen.queryByRole('alert')).toBeNull()
+})

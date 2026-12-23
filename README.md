@@ -31,3 +31,8 @@ The defaults work without any `.env` file. To change them, copy `.env.example` t
 cd backend
 .venv/bin/pytest
 ```
+
+```bash
+cd frontend
+npm test
+```

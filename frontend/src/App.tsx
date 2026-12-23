@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ApiError, requestRoast, wakeServer } from './api'
 import ErrorPanel from './components/ErrorPanel'
 import LoadingPanel from './components/LoadingPanel'
+import ResultView from './components/ResultView'
 import RoastForm from './components/RoastForm'
-import RoastPreview from './components/RoastPreview'
 import type { ErrorCode, RoastResponse, Tone } from './types'
 
 // The page is always in exactly one of these states.
@@ -67,7 +67,7 @@ export default function App() {
       {state.status === 'failed' && !isUsernameError && (
         <ErrorPanel error={state.error} onRetry={() => roast(state.username, state.tone)} />
       )}
-      {state.status === 'done' && <RoastPreview result={state.result} />}
+      {state.status === 'done' && <ResultView result={state.result} />}
 
       <footer>
         Reads public data only and never asks you to sign in. Nothing gets deleted. Not
