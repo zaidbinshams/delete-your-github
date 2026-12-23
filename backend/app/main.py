@@ -19,7 +19,10 @@ from app.github_client import (
     UserNotFound,
     parse_username,
 )
-from app.models import ErrorResponse, SignalsResponse
+from app.facts import build_facts
+from app.gemini import GeminiClient, GeminiError, GeminiQuotaReached
+from app.models import ErrorResponse, RoastRequest, RoastResponse, SignalsResponse
+from app.roaster import create_roast
 from app.scoring import score_signals
 from app.signals import extract_signals
 
@@ -63,11 +66,24 @@ def handle_github_error(_: Request, error: GitHubError) -> JSONResponse:
     return JSONResponse(body.model_dump(mode="json"), status, headers)
 
 
+@app.exception_handler(GeminiError)
+def handle_gemini_error(_: Request, error: GeminiError) -> JSONResponse:
+    is_quota = isinstance(error, GeminiQuotaReached)
+    code = "ai_quota_reached" if is_quota else "ai_unavailable"
+    body = ErrorResponse(code=code, message=str(error))
+    return JSONResponse(body.model_dump(mode="json"), 503)
+
+
 # --- Routes ---
 
 
 async def get_github_client() -> AsyncIterator[GitHubClient]:
     async with GitHubClient(settings) as client:
+        yield client
+
+
+async def get_gemini_client() -> AsyncIterator[GeminiClient]:
+    async with GeminiClient(settings) as client:
         yield client
 
 
@@ -81,17 +97,16 @@ def health() -> HealthResponse:
     return HealthResponse(status="ok")
 
 
-@app.get(
-    "/api/signals/{username}",
-    tags=["reviews"],
-    responses={
-        400: {"model": ErrorResponse, "description": "Not a valid username"},
-        404: {"model": ErrorResponse, "description": "No such user"},
-        422: {"model": ErrorResponse, "description": "The account is an organization"},
-        502: {"model": ErrorResponse, "description": "GitHub could not be reached"},
-        503: {"model": ErrorResponse, "description": "GitHub's limit is used up"},
-    },
-)
+ERROR_RESPONSES = {
+    400: {"model": ErrorResponse, "description": "Not a valid username"},
+    404: {"model": ErrorResponse, "description": "No such user"},
+    422: {"model": ErrorResponse, "description": "The account is an organization"},
+    502: {"model": ErrorResponse, "description": "GitHub could not be reached"},
+    503: {"model": ErrorResponse, "description": "A GitHub or AI limit was reached"},
+}
+
+
+@app.get("/api/signals/{username}", tags=["reviews"], responses=ERROR_RESPONSES)
 async def get_signals(
     username: str, client: Annotated[GitHubClient, Depends(get_github_client)]
 ) -> SignalsResponse:
@@ -99,3 +114,26 @@ async def get_signals(
     snapshot = await client.fetch_snapshot(parse_username(username))
     signals = extract_signals(snapshot)
     return SignalsResponse(signals=signals, scores=score_signals(signals))
+
+
+@app.post("/api/roasts", tags=["reviews"], responses=ERROR_RESPONSES)
+async def create_roast_for_user(
+    request: RoastRequest,
+    github: Annotated[GitHubClient, Depends(get_github_client)],
+    gemini: Annotated[GeminiClient, Depends(get_gemini_client)],
+) -> RoastResponse:
+    """Review one profile. Every claim in the roast cites facts from the response."""
+    snapshot = await github.fetch_snapshot(parse_username(request.username))
+    signals = extract_signals(snapshot)
+    scores = score_signals(signals)
+    facts = build_facts(signals, scores)
+    roast, model = await create_roast(facts, request.tone, gemini)
+    return RoastResponse(
+        tone=request.tone,
+        signals=signals,
+        scores=scores,
+        facts=facts,
+        roast=roast,
+        model=model,
+        created_at=datetime.now(UTC),
+    )

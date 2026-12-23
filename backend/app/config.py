@@ -16,6 +16,16 @@ class Settings(BaseSettings):
     # SecretStr prints as "**********", so the token can't leak into logs.
     github_token: SecretStr = SecretStr("")
 
+    gemini_api_key: SecretStr = SecretStr("")
+    # Tried in this order: the main model first, then the fallbacks. All have a free
+    # tier. Free models are often busy, so one fallback is not enough.
+    gemini_models: list[str] = [
+        "gemini-helium",  # Best writing
+        "gemini-3.1-flash-lite",  # Most available, but may be retired from May 2027
+        "gemini-3.5-flash-lite",  # Its replacement
+    ]
+    gemini_timeout_seconds: float = 30  # Per model
+
     # Each analyzed repo costs 3 GitHub requests.
     max_repos_with_token: int = 10
     max_repos_without_token: int = 5

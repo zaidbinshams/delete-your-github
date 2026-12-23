@@ -74,6 +74,22 @@ def test_partly_read_history_says_at_least():
     assert text == "todo has at least 100 commits on at least 1 different day"
 
 
+def test_commits_on_a_single_day_read_naturally():
+    def commit_text(*days: int) -> str:
+        return repo_facts(recent_commits=commits_ago(*days))["commits"][1].text
+
+    assert commit_text(1) == "todo has 1 commit"
+    assert commit_text(1, 1) == "todo has 2 commits, all on the same day"
+    assert commit_text(1, 2) == "todo has 2 commits on 2 different days"
+
+
+def test_emails_in_user_text_are_hidden():
+    text = repo_facts(make_repo(description="Mail me: sam@example.com"))["description"][0].text
+
+    assert "sam@example.com" not in text
+    assert "[email]" in text
+
+
 def test_text_written_by_the_user_is_shortened_to_one_line():
     repo = make_repo(description='Say "hi"\n\n' + "x" * 500)
 

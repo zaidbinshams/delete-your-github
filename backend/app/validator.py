@@ -21,7 +21,8 @@ MAX_TEXT_LENGTH = 500
 
 BACKTICKED = re.compile(r"`([^`]+)`")
 URL = re.compile(r"(?:https?://|www\.)\S+", re.IGNORECASE)
-NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+# Not after a letter, so names such as "CC0" and "HTML5" are not numbers.
+NUMBER = re.compile(r"(?<![A-Za-z\d])\d[\d,]*(?:\.\d+)?")
 MONTH = re.compile(
     r"\b(January|February|April|June|July|August|September|October|November|December)\b"
     # "March" and "May" are also ordinary words, so they need a date-like context.
@@ -54,6 +55,8 @@ TOPICS = {
     r"demos?|live (?:link|site|version)s?|deployed": {"live_link"},
     r"topics?|tags?": {"topics"},
     r"descriptions?": {"description"},
+    # We only know whether test files exist, so nothing can support this one.
+    r"(?:code |test )?coverage": set(),
 }
 # "no tests", "without any tests", "doesn't have tests"
 DENIES = (
@@ -62,6 +65,7 @@ DENIES = (
 )
 # "has tests", "includes a license"
 ASSERTS = r"\b(?:has|includes)\b(?:\W+(?!(?:no|zero|not|0)\b)\w+)?\W+"
+NEGATIVE = re.compile(r"\b(?:not|none|no|zero|0|never|neither)\b", re.IGNORECASE)
 # Signs that a sentence is about the whole profile, even if it also names a repo.
 WHOLE_PROFILE = re.compile(r"\b(?:of|repos|profile|across|overall)\b", re.IGNORECASE)
 
@@ -234,6 +238,8 @@ def _topic_problem(text: str, cited: list[Fact], repo: str | None) -> str | None
         named = {repo} if repo else set()
 
     text = _without_names(text, cited)
+    # "No commits since March" doesn't say there are no commits.
+    text = re.sub(r"\bno (?=(?:new )?commits? (?:since|after|in)\b)", "", text, flags=re.I)
     if any(fact.kind == "score" for fact in cited):
         # The name of a score category, not a statement about a README.
         text = re.sub("README quality", " ", text, flags=re.IGNORECASE)
@@ -249,9 +255,14 @@ def _topic_problem(text: str, cited: list[Fact], repo: str | None) -> str | None
         if not relevant:
             return f'It mentions "{match[0]}" but cites no fact about that.'
         denies = _mentions(words, text, before=DENIES)
+        if denies and kinds == README_KINDS:
+            # "No README with screenshots" doesn't say there is no README.
+            denies = not re.match(r"( files?)? (of|with|over)\b", text[denies.end() :])
         if denies and all(_says_present(fact, kinds) for fact in relevant):
             return f'It says there is no "{match[0]}", but the cited facts say there is.'
         asserts = _mentions(words, text, before=ASSERTS)
+        if asserts and NEGATIVE.search(text[: asserts.start()]):
+            asserts = None  # "not a single one has tests"
         if asserts and not denies and all(_says_absent(fact, kinds) for fact in relevant):
             return f'It says there is "{match[0]}", but the cited facts say there is not.'
     return None

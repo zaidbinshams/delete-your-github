@@ -3,11 +3,13 @@
 Unknown signals produce no fact at all, so the LLM can't comment on them.
 """
 
+import re
 from datetime import datetime
 
 from app.models import Check, Fact, RepoSignals, Scores, Signals
 
 MAX_QUOTE_LENGTH = 200
+EMAIL = re.compile(r"[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+")
 
 # Which kind of fact each scoring check becomes.
 CHECK_KINDS = {
@@ -190,12 +192,12 @@ def _add_commit_facts(add, repo: RepoSignals, now: datetime) -> None:
         )
     if repo.commit_count:
         at_least = "at least " if repo.commit_count_is_minimum else ""
-        add(
-            "commits",
-            "neutral",
-            f"{repo.name} has {at_least}{_plural(repo.commit_count, 'commit')} "
-            f"on {at_least}{_plural(repo.commit_days, 'different day')}",
-        )
+        commits = f"{repo.name} has {at_least}{_plural(repo.commit_count, 'commit')}"
+        if repo.commit_days == 1 and not at_least:
+            commits += ", all on the same day" if repo.commit_count > 1 else ""
+        else:
+            commits += f" on {at_least}{_plural(repo.commit_days, 'different day')}"
+        add("commits", "neutral", commits)
 
 
 def _plural(count: int, noun: str) -> str:
@@ -203,6 +205,6 @@ def _plural(count: int, noun: str) -> str:
 
 
 def _quote(text: str) -> str:
-    """Shorten text written by the user, and keep it on one line."""
-    text = " ".join(text.split()).replace('"', "'")
+    """Shorten text written by the user, keep it on one line and hide emails."""
+    text = EMAIL.sub("[email]", " ".join(text.split())).replace('"', "'")
     return text if len(text) <= MAX_QUOTE_LENGTH else text[:MAX_QUOTE_LENGTH] + "..."

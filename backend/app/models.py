@@ -200,6 +200,8 @@ class ErrorResponse(BaseModel):
         "not_a_user",
         "github_rate_limited",
         "github_unavailable",
+        "ai_quota_reached",
+        "ai_unavailable",
     ]
     message: str
     retry_at: datetime | None = None
@@ -250,3 +252,21 @@ class Rejection(BaseModel):
     section: Literal["recruiter_view", "roast", "fixes", "repo_feedback"]
     text: str
     reason: str
+
+
+Tone = Literal["gentle", "honest", "savage", "recruiter"]
+
+
+class RoastRequest(BaseModel):
+    username: str  # A username or a profile URL
+    tone: Tone = "honest"
+
+
+class RoastResponse(BaseModel):
+    tone: Tone
+    signals: Signals
+    scores: Scores
+    facts: list[Fact]  # So the page can show the evidence behind each claim
+    roast: Roast
+    model: str  # The Gemini model that wrote the roast
+    created_at: datetime
