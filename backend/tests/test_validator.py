@@ -150,6 +150,7 @@ def test_every_generated_fact_is_accepted_as_its_own_evidence():
         ("`todo-app` has no commits worth reading.", ["F4"], '"commits"'),
         ("`notes` has great test coverage.", ["F6"], '"test coverage"'),
         ("You have been active for 15 years.", ["F15"], '"active for"'),
+        ("You stayed inactive for 15 years.", ["F15"], '"inactive for"'),
         # The opposite of what the facts say
         ("`notes` has no tests.", ["F6"], "say there is"),
         ("`notes` doesn't have a license.", ["F8"], "say there is"),

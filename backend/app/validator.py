@@ -56,7 +56,7 @@ TOPICS = {
     r"topics?|tags?": {"topics"},
     r"descriptions?": {"description"},
     # An account's age says nothing about activity; only commits do.
-    r"active (?:for|since|over)": {"commits"},
+    r"(?:in)?active (?:for|since|over)": {"commits"},
     # We only know whether test files exist, so nothing can support this one.
     r"(?:code |test )?coverage": set(),
 }
