@@ -1,9 +1,28 @@
 :root {
-  color-scheme: dark;
-  font-family: system-ui, sans-serif;
+  color-scheme: light dark;
+
+  /* light-dark(light value, dark value) follows the visitor's system theme. */
+  --page: light-dark(#ffffff, #0d1117);
+  --surface: light-dark(#f6f8fa, #151b23);
+  --text: light-dark(#1f2328, #f0f6fc);
+  --muted: light-dark(#59636e, #9198a1);
+  --line: light-dark(#d1d9e0, #3d444d);
+  --danger: light-dark(#cf222e, #f85149);
+  --danger-fill: light-dark(#cf222e, #b62324);
+  --danger-tint: light-dark(#ffebe9, #2a1619);
+  --focus: light-dark(#0969da, #4493f8);
+
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --radius: 6px;
+
+  font-family: system-ui, -apple-system, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
   line-height: 1.5;
-  color: #e6edf3;
-  background: #0d1117;
+  color: var(--text);
+  background: var(--page);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
@@ -11,19 +30,280 @@ body {
 }
 
 main {
-  max-width: 44rem;
+  display: grid;
+  gap: 1.5rem;
+  max-width: 46rem;
   margin: 0 auto;
-  padding: 4rem 1.5rem;
+  padding: clamp(2rem, 8vw, 5rem) 1rem 2rem;
 }
 
-.status {
-  color: #9198a1;
+h1,
+h2,
+p {
+  margin: 0;
 }
 
-.status-online {
-  color: #3fb950;
+h1 {
+  font-size: clamp(2.25rem, 9vw, 4rem);
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.035em;
+  text-wrap: balance;
 }
 
-.status-offline {
-  color: #f85149;
+header p {
+  max-width: 34rem;
+  margin-top: 1rem;
+  font-size: 1.125rem;
+  color: var(--muted);
+}
+
+code {
+  padding: 0.1em 0.35em;
+  font-family: var(--mono);
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+  background: var(--surface);
+  border-radius: 4px;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+footer {
+  margin-top: 1rem;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+/* The form, modelled on the box people see before deleting a repo */
+
+.danger-zone h2 {
+  margin-bottom: 0.5rem;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.zone-row {
+  min-width: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid var(--danger);
+  border-bottom-width: 0;
+}
+
+.zone-row:first-of-type {
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.zone-row:last-child {
+  border-bottom-width: 1px;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.zone-row > label,
+.zone-row > legend {
+  display: block;
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Keeps the legend inside the box instead of on its border. */
+.zone-row > legend {
+  float: left;
+  width: 100%;
+}
+
+.zone-row > legend + * {
+  clear: both;
+}
+
+#username {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  font: 1rem var(--mono);
+  color: inherit;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+#username::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+#username[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.field-error {
+  margin-top: 0.5rem;
+  color: var(--danger);
+}
+
+.tones {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+}
+
+.tone {
+  position: relative;
+  display: grid;
+  align-content: start;
+  padding: 0.6rem 0.75rem;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.tone:hover {
+  border-color: var(--muted);
+}
+
+.tone:has(:checked) {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+
+.tone:has(:focus-visible) {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+/* Hidden from view, but still there for the keyboard and screen readers. */
+.tone input {
+  position: absolute;
+  opacity: 0;
+}
+
+.tone-label {
+  font-weight: 600;
+}
+
+.tone-hint {
+  font-size: 0.875rem;
+  line-height: 1.35;
+  color: var(--muted);
+}
+
+.zone-submit {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+fieldset:disabled > *,
+button:disabled {
+  opacity: 0.6;
+}
+
+fieldset:disabled .tone,
+button:disabled {
+  cursor: not-allowed;
+}
+
+button {
+  flex-shrink: 0;
+  padding: 0.55rem 1rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+}
+
+.danger-button {
+  color: #ffffff;
+  background: var(--danger-fill);
+}
+
+.danger-button:hover:not(:disabled) {
+  filter: brightness(1.12);
+}
+
+.quiet-button {
+  color: inherit;
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.quiet-button:hover {
+  border-color: var(--muted);
+}
+
+/* Loading and error messages */
+
+.panel {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.panel > div {
+  flex: 1;
+}
+
+.panel-title {
+  font-weight: 600;
+}
+
+.panel p:not(.panel-title) {
+  color: var(--muted);
+}
+
+.panel.error {
+  background: var(--danger-tint);
+  border-color: var(--danger);
+}
+
+.clock {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* Result */
+
+.preview h2 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+}
+
+.preview h2:focus {
+  outline: none;
+}
+
+.preview ul {
+  display: grid;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  padding-left: 1.25rem;
+}
+
+@media (max-width: 40rem) {
+  .tones {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .zone-submit,
+  .panel {
+    flex-wrap: wrap;
+  }
+
+  .zone-submit .danger-button {
+    width: 100%;
+  }
+
+  .panel > div {
+    flex-basis: 100%;
+  }
 }

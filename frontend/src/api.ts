@@ -1,12 +1,51 @@
 // All calls to the backend live in this file.
 
+import type { ErrorCode, RoastResponse, Tone } from './types'
+
 const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
 
-export async function checkHealth(): Promise<boolean> {
-  try {
-    const response = await fetch(`${API_URL}/api/health`)
-    return response.ok
-  } catch {
-    return false
+export class ApiError extends Error {
+  code: ErrorCode
+  retryAt: Date | null
+
+  constructor(code: ErrorCode, message: string, retryAt: Date | null = null) {
+    super(message)
+    this.code = code
+    this.retryAt = retryAt
   }
+}
+
+/** Ask for one roast in one tone. Throws an ApiError when it fails. */
+export async function requestRoast(
+  username: string,
+  tone: Tone,
+  signal: AbortSignal,
+): Promise<RoastResponse> {
+  let response: Response
+  try {
+    response = await fetch(`${API_URL}/api/roasts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, tone }),
+      signal,
+    })
+  } catch (error) {
+    if (signal.aborted) throw error
+    throw new ApiError('network', 'Check your connection and try again.')
+  }
+
+  // A proxy in front of the API may answer with something that isn't JSON.
+  const body = await response.json().catch(() => null)
+  if (response.ok && body) return body
+  if (body?.code) {
+    throw new ApiError(body.code, body.message, body.retry_at ? new Date(body.retry_at) : null)
+  }
+  throw new ApiError('unknown', `The server answered with status ${response.status}.`)
+}
+
+/** Free hosting puts an idle server to sleep. Call this early to wake it up. */
+export function wakeServer(): void {
+  fetch(`${API_URL}/api/health`).catch(() => {
+    // If it is really down, the roast request will report it.
+  })
 }
