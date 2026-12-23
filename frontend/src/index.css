@@ -1,0 +1,29 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  line-height: 1.5;
+  color: #e6edf3;
+  background: #0d1117;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 44rem;
+  margin: 0 auto;
+  padding: 4rem 1.5rem;
+}
+
+.status {
+  color: #9198a1;
+}
+
+.status-online {
+  color: #3fb950;
+}
+
+.status-offline {
+  color: #f85149;
+}

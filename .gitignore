@@ -1,0 +1,27 @@
+# Secrets: only the .env.example files are committed
+.env
+.env.*
+!.env.example
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.local
+*.log
+
+# Local databases
+*.db
+
+# Editors and OS
+.vscode/
+.idea/
+.DS_Store
+
+# Local Claude Code settings
+.claude/
