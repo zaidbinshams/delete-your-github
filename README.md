@@ -4,7 +4,9 @@ Or fix it. Enter a GitHub username and get the profile reviewed the way a recrui
 
 **[Try it live](https://deleteyourgithub.pages.dev)** or [see an example review](https://deleteyourgithub.pages.dev/r/7pookqmOhZs).
 
-![A savage review of octocat: 23 out of 100, five category scores, and roast lines with their evidence](docs/screenshot.jpg)
+![Typing octocat, choosing Savage, and getting a score of 23, a roast with its evidence, a fixes checklist and a share link](docs/demo.gif)
+
+*Recorded on the live site with a saved review. A new one usually takes 10 to 30 seconds.*
 
 ## What it does
 
@@ -116,4 +118,6 @@ cd frontend && npm test
 - **What is sent to Google:** the facts, including the bio and repo descriptions. Names, locations, websites and email addresses are left out.
 - **What is saved:** each review with its public profile data. To have reviews about you removed, [open an issue](https://github.com/zaidbinshams/delete-your-github/issues).
 
-Not affiliated with GitHub.
+## License
+
+[MIT](LICENSE). Not affiliated with GitHub.
