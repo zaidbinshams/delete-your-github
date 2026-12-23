@@ -36,3 +36,13 @@ cd backend
 cd frontend
 npm test
 ```
+
+GitHub runs both on every push, along with a build of the Docker image.
+
+## Deploy
+
+See [docs/deploy.md](docs/deploy.md): the website on Cloudflare Pages and the backend on Render, both free.
+
+## Availability
+
+The demo uses Gemini's free tier. [Google's terms](https://ai.google.dev/gemini-api/terms) don't allow that to be offered in the EEA, Switzerland or the UK, so `frontend/functions` turns away visitors from there. To serve them, use a Gemini project with billing enabled and empty the list in that file.

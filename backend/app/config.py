@@ -13,6 +13,10 @@ class Settings(BaseSettings):
 
     allowed_origins: list[str] = ["http://localhost:5173"]
 
+    # When set, the API only answers requests that carry this secret, so nobody can go
+    # around the region check in frontend/functions. Leave it empty while developing.
+    proxy_secret: SecretStr = SecretStr("")
+
     # SecretStr prints as "**********", so the token can't leak into logs.
     github_token: SecretStr = SecretStr("")
 

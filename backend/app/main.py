@@ -1,10 +1,11 @@
 """FastAPI entry point: creates the app and defines its routes."""
 
+import secrets
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -39,6 +40,24 @@ app.add_middleware(
     allow_methods=["GET", "POST"],
     allow_headers=["Content-Type"],
 )
+
+
+@app.middleware("http")
+async def require_proxy_secret(request: Request, call_next) -> Response:
+    """Turn away requests that did not come through our own website.
+
+    The health check stays open for Render, and so do the API docs.
+    """
+    expected = settings.proxy_secret.get_secret_value()
+    path = request.url.path
+    is_protected = path.startswith("/api/") and path != "/api/health"
+    if expected and is_protected:
+        given = request.headers.get("x-proxy-secret", "")
+        # Takes equally long for any wrong value, so timing gives nothing away.
+        if not secrets.compare_digest(given.encode(), expected.encode()):
+            body = ErrorResponse(code="forbidden", message="Please use the website.")
+            return JSONResponse(body.model_dump(mode="json"), 403)
+    return await call_next(request)
 
 
 # --- Errors ---

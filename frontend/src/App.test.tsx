@@ -86,6 +86,16 @@ test('other errors can be retried with the same input', async () => {
   expect(second).toEqual(first)
 })
 
+test('a blocked region is explained without offering a retry', async () => {
+  failWith(451, { code: 'region_blocked', message: 'Not offered there.', retry_at: null })
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByText('Not available in your region')
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
+})
+
 test('explains when the server cannot be reached', async () => {
   answerRoast = () => Promise.reject(new TypeError('Failed to fetch'))
   render(<App />)

@@ -3,6 +3,7 @@ import { ApiError, requestRoast, wakeServer } from './api'
 import ErrorPanel from './components/ErrorPanel'
 import LoadingPanel from './components/LoadingPanel'
 import ResultView from './components/ResultView'
+import PrivacyNote from './components/PrivacyNote'
 import RoastForm from './components/RoastForm'
 import type { ErrorCode, RoastResponse, Tone } from './types'
 
@@ -70,8 +71,11 @@ export default function App() {
       {state.status === 'done' && <ResultView result={state.result} />}
 
       <footer>
-        Reads public data only and never asks you to sign in. Nothing gets deleted. Not
-        affiliated with GitHub.
+        <p>
+          Reads public data only and never asks you to sign in. Nothing gets deleted. Not
+          affiliated with GitHub.
+        </p>
+        <PrivacyNote />
       </footer>
     </main>
   )

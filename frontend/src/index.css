@@ -85,6 +85,22 @@ footer {
   color: var(--muted);
 }
 
+.privacy {
+  margin-top: 0.5rem;
+}
+
+.privacy summary {
+  width: fit-content;
+  cursor: pointer;
+}
+
+.privacy ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
+  padding-left: 1.25rem;
+}
+
 /* The form, modelled on the box people see before deleting a repo */
 
 .danger-zone h2 {

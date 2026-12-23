@@ -1,0 +1,5 @@
+# Only what the running app needs goes into the image, and never a .env file.
+*
+!requirements.txt
+!app
+**/__pycache__

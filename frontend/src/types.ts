@@ -83,6 +83,8 @@ export type ErrorCode =
   | 'github_unavailable'
   | 'ai_quota_reached'
   | 'ai_unavailable'
-  // These two are set by the frontend, not sent by the API.
+  // Sent by functions/api instead of the backend.
+  | 'region_blocked'
+  // Also set by the frontend itself.
   | 'network'
   | 'unknown'

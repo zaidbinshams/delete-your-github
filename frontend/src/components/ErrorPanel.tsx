@@ -7,6 +7,7 @@ const TITLES: Partial<Record<ErrorCode, string>> = {
   ai_quota_reached: 'Out of roasts for today',
   ai_unavailable: 'The AI is busy',
   network: "Can't reach the server",
+  region_blocked: 'Not available in your region',
 }
 
 interface Props {
@@ -25,9 +26,11 @@ export default function ErrorPanel({ error, onRetry }: Props) {
           {time && ` You can try again at ${time}.`}
         </p>
       </div>
-      <button type="button" className="quiet-button" onClick={onRetry}>
-        Try again
-      </button>
+      {error.code !== 'region_blocked' && (
+        <button type="button" className="quiet-button" onClick={onRetry}>
+          Try again
+        </button>
+      )}
     </section>
   )
 }

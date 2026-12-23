@@ -195,6 +195,7 @@ class SignalsResponse(BaseModel):
 
 class ErrorResponse(BaseModel):
     code: Literal[
+        "forbidden",
         "invalid_username",
         "user_not_found",
         "not_a_user",

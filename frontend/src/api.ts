@@ -2,7 +2,9 @@
 
 import type { ErrorCode, RoastResponse, Tone } from './types'
 
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8000'
+// Once deployed, /api on our own address is passed on to the backend (functions/api).
+const DEFAULT_URL = import.meta.env.DEV ? 'http://localhost:8000' : ''
+const API_URL = import.meta.env.VITE_API_URL ?? DEFAULT_URL
 
 export class ApiError extends Error {
   code: ErrorCode
