@@ -86,3 +86,78 @@ class GitHubSnapshot(BaseModel):
     # The few original repos chosen for a closer look.
     analyzed: list[RepoDetails]
     fetched_at: datetime
+
+
+class RepoSignals(BaseModel):
+    """Facts about one analyzed repo, worked out by code.
+
+    For every `bool | None`, None means "unknown", so it must not be criticised.
+    """
+
+    name: str
+    html_url: str
+    description: str | None
+    stars: int
+    archived: bool
+    topics: list[str]
+    languages: list[str] | None  # Most used first
+    license: str | None
+    has_license: bool | None
+    is_empty: bool | None
+
+    readme_status: Literal["found", "missing", "unknown"]
+    readme_words: int | None
+    readme_words_is_minimum: bool  # The README was cut off, so it has more words
+    readme_has_image: bool | None
+    readme_has_setup: bool | None
+    readme_has_template_text: bool | None
+
+    has_tests: bool | None
+    test_file: str | None  # One example, as evidence
+    has_ci: bool | None
+    ci_file: str | None
+    has_live_link: bool | None
+    live_link: str | None
+
+    # Based on the newest 100 commits, bots excluded.
+    last_commit: datetime | None
+    days_since_last_commit: int | None
+    commit_count: int | None
+    commit_count_is_minimum: bool  # There are more than the commits we fetched
+    commit_days: int | None  # Different days with at least one commit
+
+
+class ProfileSignals(BaseModel):
+    login: str
+    name: str | None
+    bio: str | None
+    location: str | None
+    website: str | None
+    followers: int
+    account_age_days: int
+    profile_readme_status: Literal["found", "missing", "unknown"]
+    profile_readme_words: int | None
+
+    # Counted over the repo list, which holds at most 100 repos.
+    public_repos: int
+    listed_repos: int
+    forks: int
+    originals: int
+    originals_with_description: int
+    originals_with_topics: int
+    originals_pushed_last_90_days: int
+    originals_pushed_last_year: int
+    total_stars: int
+    main_languages: dict[str, int]  # Language -> number of original repos
+
+    # Counted over the analyzed repos only.
+    analyzed_repos: int
+    last_commit: datetime | None
+    active_months_last_year: int | None  # 0 to 12
+    active_months_is_minimum: bool
+
+
+class Signals(BaseModel):
+    profile: ProfileSignals
+    repos: list[RepoSignals]
+    fetched_at: datetime

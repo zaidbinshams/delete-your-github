@@ -68,16 +68,18 @@ def parse_username(text: str) -> str:
     return candidate
 
 
-def select_repos(repos: list[Repo], username: str, limit: int) -> list[Repo]:
-    """Choose which repos to analyze: up to half by stars, the rest by recency.
-
-    Forks are skipped, and so is the special repo that holds the profile README.
-    """
-    originals = [
+def original_repos(repos: list[Repo], username: str) -> list[Repo]:
+    """Drop forks and the special repo that holds the profile README."""
+    return [
         repo
         for repo in repos
         if not repo.fork and repo.name.lower() != username.lower()
     ]
+
+
+def select_repos(repos: list[Repo], username: str, limit: int) -> list[Repo]:
+    """Choose which repos to analyze: up to half by stars, the rest by recency."""
+    originals = original_repos(repos, username)
     starred = [repo for repo in originals if repo.stargazers_count > 0]
     starred.sort(key=lambda repo: repo.stargazers_count, reverse=True)
     chosen = starred[: limit // 2]
@@ -97,6 +99,11 @@ def _readme_from_bytes(path: str, content: bytes) -> Readme:
         text=content[:MAX_README_BYTES].decode("utf-8", errors="replace"),
         text_truncated=len(content) > MAX_README_BYTES,
     )
+
+
+def _retrying_transport() -> httpx2.AsyncBaseTransport:
+    """Try once more if the connection itself fails, such as on a slow DNS lookup."""
+    return httpx2.AsyncHTTPTransport(retries=1)
 
 
 class GitHubClient:
@@ -119,9 +126,14 @@ class GitHubClient:
         self._resets_at: datetime | None = None
         # Two clients, so the token is only ever sent to the API host.
         self._api = httpx2.AsyncClient(
-            base_url=API_URL, headers=headers, timeout=10, transport=transport
+            base_url=API_URL,
+            headers=headers,
+            timeout=10,
+            transport=transport or _retrying_transport(),
         )
-        self._raw = httpx2.AsyncClient(base_url=RAW_URL, timeout=10, transport=transport)
+        self._raw = httpx2.AsyncClient(
+            base_url=RAW_URL, timeout=10, transport=transport or _retrying_transport()
+        )
 
     async def __aenter__(self) -> "GitHubClient":
         return self
