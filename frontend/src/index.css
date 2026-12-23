@@ -419,6 +419,11 @@ button {
   font-size: 0.875rem;
 }
 
+.reroast {
+  margin-top: -1.75rem;
+  color: var(--muted);
+}
+
 .scoreboard {
   display: grid;
   grid-template-columns: auto 1fr;

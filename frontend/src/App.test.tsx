@@ -47,7 +47,7 @@ test('sends one request with only the chosen tone, then shows the result', async
   submit(' octocat ')
 
   await screen.findByRole('heading', { name: /review of sam/ })
-  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'savage' }])
+  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'savage', refresh: false }])
 })
 
 test('honest is the default tone', async () => {
@@ -57,7 +57,7 @@ test('honest is the default tone', async () => {
   submit('octocat')
 
   await screen.findByRole('heading', { name: /review of sam/ })
-  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'honest' }])
+  expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'honest', refresh: false }])
 })
 
 test('the form shrinks after a result and opens again with the same input', async () => {
@@ -211,4 +211,57 @@ test('a share link can be retried when the server fails', async () => {
   fireEvent.click(retry)
 
   await screen.findByRole('heading', { name: /review of sam/ })
+})
+
+// --- Saved results and re-roasting ---
+
+test('a saved result says so, and can be roasted again with fresh data', async () => {
+  answerRoast = async () => Response.json({ ...RESULT, is_cached: true })
+  render(<App />)
+  fireEvent.click(screen.getByLabelText(/Savage/))
+  submit('octocat')
+  await screen.findByText(/Saved review from/)
+
+  answerRoast = async () => Response.json(RESULT)
+  fireEvent.click(screen.getByRole('button', { name: 'Re-roast' }))
+
+  await screen.findByText(/Want another take/)
+  expect(roastRequests()).toEqual([
+    { username: 'octocat', tone: 'savage', refresh: false },
+    { username: 'octocat', tone: 'savage', refresh: true },
+  ])
+})
+
+test('retrying a failed re-roast still asks for fresh data', async () => {
+  answerRoast = async () => Response.json(RESULT)
+  render(<App />)
+  submit('octocat')
+  const reroast = await screen.findByRole('button', { name: 'Re-roast' })
+  failWith(503, { code: 'ai_unavailable', message: 'Busy.', retry_at: null })
+  fireEvent.click(reroast)
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }))
+
+  await screen.findByRole('button', { name: 'Try again' })
+  expect(roastRequests().at(-1)).toEqual({ username: 'octocat', tone: 'honest', refresh: true })
+})
+
+test('the visitor limit says when to come back', async () => {
+  const retry_at = new Date(2026, 0, 1, 15, 45).toISOString()
+  failWith(429, { code: 'too_many_requests', message: 'Too many.', retry_at })
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByText('Easy on the roasts')
+  expect(screen.getByText(/You can try again at .*45/)).toBeTruthy()
+})
+
+test('a shared page has no re-roast button', async () => {
+  answerRoast = async () => Response.json(RESULT)
+
+  openPage('/r/abc123')
+
+  await screen.findByRole('heading', { name: /review of sam/ })
+  expect(screen.queryByRole('button', { name: 'Re-roast' })).toBeNull()
 })

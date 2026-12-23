@@ -1,50 +1,51 @@
 import { useEffect, useRef, useState } from 'react'
-import { ApiError, requestRoast, wakeServer } from '../api'
+import { ApiError, requestRoast, type RoastRequest, wakeServer } from '../api'
 import ErrorPanel from '../components/ErrorPanel'
 import Layout from '../components/Layout'
 import LoadingPanel from '../components/LoadingPanel'
+import ReroastBar from '../components/ReroastBar'
 import ResultView from '../components/ResultView'
 import RoastForm from '../components/RoastForm'
 import ShareBar from '../components/ShareBar'
-import type { ErrorCode, RoastResponse, Tone } from '../types'
+import type { ErrorCode, RoastResponse } from '../types'
 
 // The page is always in exactly one of these states.
 type State =
   | { status: 'idle' }
   | { status: 'loading' }
-  | { status: 'failed'; error: ApiError; username: string; tone: Tone }
-  | { status: 'done'; result: RoastResponse }
+  | { status: 'failed'; error: ApiError; request: RoastRequest }
+  | { status: 'done'; result: RoastResponse; request: RoastRequest }
 
 const USERNAME_ERRORS: ErrorCode[] = ['invalid_username', 'user_not_found', 'not_a_user']
 
 export default function HomePage() {
   const [state, setState] = useState<State>({ status: 'idle' })
   const [isFormOpen, setIsFormOpen] = useState(true)
-  const request = useRef<AbortController | null>(null)
+  const controller = useRef<AbortController | null>(null)
 
   useEffect(() => {
     wakeServer()
-    return () => request.current?.abort()
+    return () => controller.current?.abort()
   }, [])
 
-  async function roast(username: string, tone: Tone) {
-    const controller = new AbortController()
-    request.current = controller
+  async function roast(request: RoastRequest) {
+    const current = new AbortController()
+    controller.current = current
     setState({ status: 'loading' })
     try {
-      const result = await requestRoast(username, tone, controller.signal)
-      setState({ status: 'done', result })
+      const result = await requestRoast(request, current.signal)
+      setState({ status: 'done', result, request })
       setIsFormOpen(false)
     } catch (error) {
-      if (controller.signal.aborted) return
+      if (current.signal.aborted) return
       const apiError =
         error instanceof ApiError ? error : new ApiError('unknown', 'Please try again.')
-      setState({ status: 'failed', error: apiError, username, tone })
+      setState({ status: 'failed', error: apiError, request })
     }
   }
 
   function cancel() {
-    request.current?.abort()
+    controller.current?.abort()
     setState({ status: 'idle' })
   }
 
@@ -58,18 +59,26 @@ export default function HomePage() {
         usernameError={isUsernameError ? state.error.message : null}
         isCollapsed={state.status === 'done' && !isFormOpen}
         onExpand={() => setIsFormOpen(true)}
-        onSubmit={roast}
+        onSubmit={(username, tone) => roast({ username, tone, refresh: false })}
       />
 
       {state.status === 'loading' && <LoadingPanel onCancel={cancel} />}
       {state.status === 'failed' && !isUsernameError && (
-        <ErrorPanel error={state.error} onRetry={() => roast(state.username, state.tone)} />
+        <ErrorPanel error={state.error} onRetry={() => roast(state.request)} />
       )}
       {state.status === 'done' && (
         <ResultView
           result={state.result}
           isNew
-          actions={<ShareBar shareId={state.result.share_id} />}
+          actions={
+            <>
+              <ShareBar shareId={state.result.share_id} />
+              <ReroastBar
+                result={state.result}
+                onReroast={() => roast({ ...state.request, refresh: true })}
+              />
+            </>
+          }
         />
       )}
     </Layout>

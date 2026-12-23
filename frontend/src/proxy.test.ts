@@ -46,6 +46,15 @@ test('passes the request on with the secret', async () => {
   expect(new Headers(init?.headers).get('X-Proxy-Secret')).toBe('test-secret')
 })
 
+test('passes on the address Cloudflare saw, not one the visitor made up', async () => {
+  await visit('IN', {
+    headers: { 'CF-Connecting-IP': '203.0.113.7', 'X-Visitor-IP': '1.2.3.4' },
+  })
+
+  const headers = new Headers(backend.mock.calls[0][1]?.headers)
+  expect(headers.get('X-Visitor-IP')).toBe('203.0.113.7')
+})
+
 test('passes backend errors through unchanged', async () => {
   backend.mockResolvedValue(Response.json({ code: 'user_not_found' }, { status: 404 }))
 

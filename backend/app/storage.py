@@ -14,14 +14,15 @@ from contextlib import closing
 import turso_serverless
 
 from app.config import Settings
-from app.models import RoastResponse
+from app.models import RoastResponse, Tone
 
 logger = logging.getLogger(__name__)
 
 # The Turso driver has no time limit of its own.
 TIMEOUT_SECONDS = 10
 
-SCHEMA = """
+SCHEMA = (
+    """
 CREATE TABLE IF NOT EXISTS roasts (
     share_id   TEXT PRIMARY KEY,
     username   TEXT NOT NULL,  -- lower case
@@ -29,7 +30,9 @@ CREATE TABLE IF NOT EXISTS roasts (
     created_at TEXT NOT NULL,  -- UTC, ISO 8601
     result     TEXT NOT NULL   -- the complete API answer as JSON
 )
-"""
+""",
+    "CREATE INDEX IF NOT EXISTS roasts_by_user ON roasts (username, created_at)",
+)
 
 
 class StorageError(Exception):
@@ -66,6 +69,19 @@ class Storage:
         )
         return RoastResponse.model_validate_json(row[0]) if row else None
 
+    async def newest(
+        self, username: str, tone: Tone | None = None
+    ) -> RoastResponse | None:
+        """The latest result about one user, in any tone or in the given one."""
+        row = await self._run(
+            lambda db: db.execute(
+                "SELECT result FROM roasts WHERE username = ? AND (? IS NULL OR tone = ?)"
+                " ORDER BY created_at DESC LIMIT 1",
+                (username.lower(), tone, tone),
+            ).fetchone()
+        )
+        return RoastResponse.model_validate_json(row[0]) if row else None
+
     async def delete_user(self, username: str) -> int:
         """Remove every result about one user and return how many there were."""
         cursor = await self._run(
@@ -87,7 +103,8 @@ class Storage:
     def _execute(self, command: Callable):
         with closing(self._connect()) as db:
             if not self._has_table:
-                db.execute(SCHEMA)
+                for statement in SCHEMA:
+                    db.execute(statement)
                 self._has_table = True
             result = command(db)
             db.commit()

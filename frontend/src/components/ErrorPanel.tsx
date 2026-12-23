@@ -6,6 +6,7 @@ const TITLES: Partial<Record<ErrorCode, string>> = {
   github_unavailable: "GitHub isn't answering",
   ai_quota_reached: 'Out of roasts for today',
   ai_unavailable: 'The AI is busy',
+  too_many_requests: 'Easy on the roasts',
   storage_unavailable: "Can't open saved results",
   network: "Can't reach the server",
   region_blocked: 'Not available in your region',

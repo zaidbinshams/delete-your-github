@@ -1,9 +1,10 @@
 // Runs on Cloudflare for every request to /api/... and passes it on to the backend.
 //
-// It has two jobs:
+// It has three jobs:
 // 1. Turn away visitors from regions where Google's terms don't allow the free Gemini
 //    tier: https://ai.google.dev/gemini-api/terms
 // 2. Add a secret, so the backend can refuse requests that try to go around this check.
+// 3. Pass on the visitor's address, so the backend can limit new roasts per visitor.
 
 interface Env {
   /** Such as https://my-service.onrender.com */
@@ -51,6 +52,8 @@ export async function onRequest({ request, env }: Context): Promise<Response> {
       headers: {
         'Content-Type': request.headers.get('Content-Type') ?? 'application/json',
         'X-Proxy-Secret': env.PROXY_SECRET,
+        // For the limit per visitor. Cloudflare sets this one, so it can't be faked.
+        'X-Visitor-IP': request.headers.get('CF-Connecting-IP') ?? 'unknown',
       },
       body: hasBody ? await request.text() : undefined,
     })

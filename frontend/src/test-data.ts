@@ -80,4 +80,5 @@ export const RESULT: RoastResponse = {
   model: 'test-model',
   created_at: '2026-01-01T12:00:00Z',
   share_id: 'abc123',
+  is_cached: false,
 }

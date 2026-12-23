@@ -17,16 +17,22 @@ export class ApiError extends Error {
   }
 }
 
+export interface RoastRequest {
+  username: string
+  tone: Tone
+  /** Skip saved results and read the profile again. */
+  refresh: boolean
+}
+
 /** Ask for one roast in one tone. Throws an ApiError when it fails. */
 export function requestRoast(
-  username: string,
-  tone: Tone,
+  request: RoastRequest,
   signal: AbortSignal,
 ): Promise<RoastResponse> {
   return callApi('/api/roasts', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, tone }),
+    body: JSON.stringify(request),
     signal,
   })
 }

@@ -6,6 +6,7 @@ import pytest
 from builders import make_details, make_snapshot
 from pydantic import SecretStr
 
+from app import gemini
 from app.config import Settings
 from app.facts import build_facts
 from app.fallback_fixes import FIXES, add_missing_fixes
@@ -98,12 +99,37 @@ def test_falls_back_to_the_next_model(failure):
     assert fake.models == ["main", "backup"]
 
 
+def test_busy_models_get_a_second_try():
+    busy = ModelUnavailable(503)
+    fake = FakeGemini(busy, busy, GOOD)
+
+    assert run(fake)[1] == "main"
+    assert fake.models == ["main", "backup", "main"]
+
+
+def test_models_without_quota_are_not_asked_again():
+    fake = FakeGemini(ModelUnavailable(429), ModelUnavailable(503), GOOD)
+
+    assert run(fake)[1] == "backup"
+    assert fake.models == ["main", "backup", "backup"]
+
+
+def test_no_second_try_after_a_long_wait(monkeypatch):
+    monkeypatch.setattr(gemini, "NO_SECOND_TRY_AFTER", -1)
+    fake = FakeGemini(ModelUnavailable(503), ModelUnavailable(503))
+
+    with pytest.raises(GeminiError):
+        run(fake)
+    assert len(fake.calls) == 2
+
+
 def test_quota_error_only_when_every_model_is_out_of_quota():
     with pytest.raises(GeminiQuotaReached):
         run(FakeGemini(ModelUnavailable(429), ModelUnavailable(429)))
 
     with pytest.raises(GeminiError) as error:
-        run(FakeGemini(ModelUnavailable(429), ModelUnavailable(503)))
+        busy = ModelUnavailable(503)
+        run(FakeGemini(ModelUnavailable(429), busy, busy))
     assert not isinstance(error.value, GeminiQuotaReached)
 
 

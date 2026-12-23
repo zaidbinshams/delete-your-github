@@ -203,6 +203,7 @@ class ErrorResponse(BaseModel):
         "github_unavailable",
         "ai_quota_reached",
         "ai_unavailable",
+        "too_many_requests",
         "roast_not_found",
         "storage_unavailable",
     ]
@@ -263,6 +264,7 @@ Tone = Literal["gentle", "honest", "savage", "recruiter"]
 class RoastRequest(BaseModel):
     username: str  # A username or a profile URL
     tone: Tone = "honest"
+    refresh: bool = False  # True to skip saved results and read the profile again
 
 
 class RoastResponse(BaseModel):
@@ -274,3 +276,4 @@ class RoastResponse(BaseModel):
     model: str  # The Gemini model that wrote the roast
     created_at: datetime
     share_id: str | None = None  # None if the result could not be saved
+    is_cached: bool = False  # True if this is a saved result, not a new one

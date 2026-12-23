@@ -1,6 +1,8 @@
 """Asks Gemini for a roast, moving on to the next model when one is unavailable."""
 
+import asyncio
 import logging
+import time
 from collections.abc import Awaitable, Callable
 
 from google import genai
@@ -11,6 +13,11 @@ from app.config import Settings
 from app.models import Roast
 
 logger = logging.getLogger(__name__)
+
+# Free models are often busy for a moment, so try them all a second time,
+# unless the visitor has already waited too long.
+PAUSE_SECONDS = 3
+NO_SECOND_TRY_AFTER = 40
 
 
 class GeminiError(Exception):
@@ -60,28 +67,39 @@ class GeminiClient:
             await self._google.aio.aclose()
 
     async def write_roast(
-        self, system_prompt: str, prompt: str, first_model: str | None = None
+        self,
+        system_prompt: str,
+        prompt: str,
+        first_model: str | None = None,
+        rounds: int = 2,
     ) -> tuple[Roast, str]:
         """Return the roast and the model that wrote it.
 
         `first_model` is tried before the others, for a follow-up request.
+        `rounds` is how often to go through the list of models.
         """
         models = list(self._models)
         if first_model:
             models = [first_model] + [m for m in models if m != first_model]
 
-        out_of_quota = 0
-        for model in models:
-            try:
-                answer = await self._send(model, system_prompt, prompt)
-                return Roast.model_validate_json(answer), model
-            except ValidationError:
-                logger.warning("%s gave an answer in the wrong format", model)
-            except ModelUnavailable as error:
-                out_of_quota += error.status == 429
-                logger.warning("%s failed: %s", model, error)
+        started = time.monotonic()
+        for round_number in range(rounds):
+            if round_number > 0:
+                if not models or time.monotonic() - started > NO_SECOND_TRY_AFTER:
+                    break
+                await asyncio.sleep(PAUSE_SECONDS)
+            for model in list(models):
+                try:
+                    answer = await self._send(model, system_prompt, prompt)
+                    return Roast.model_validate_json(answer), model
+                except ValidationError:
+                    logger.warning("%s gave an answer in the wrong format", model)
+                except ModelUnavailable as error:
+                    logger.warning("%s failed: %s", model, error)
+                    if error.status == 429:
+                        models.remove(model)  # Out of quota, so no use asking again
 
-        if out_of_quota == len(models):
+        if not models:
             raise GeminiQuotaReached("Today's free AI quota is used up.")
         raise GeminiError("The AI service is busy. Try again in a minute.")
 

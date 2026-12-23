@@ -27,7 +27,7 @@ async def create_roast(
         prompt = build_retry_prompt(facts, draft.model_dump_json(), rejections)
         try:
             second_draft, second_model = await gemini.write_roast(
-                system_prompt, prompt, first_model=model
+                system_prompt, prompt, first_model=model, rounds=1
             )
         except GeminiError:
             logger.warning("The retry failed, so the first answer is used")

@@ -35,6 +35,9 @@ class Settings(BaseSettings):
     turso_auth_token: SecretStr = SecretStr("")
     local_database: Path = BACKEND_FOLDER / "local.db"
 
+    # Per visitor. Opening a saved review doesn't count.
+    new_roasts_per_hour: int = 10
+
     # Each analyzed repo costs 3 GitHub requests.
     max_repos_with_token: int = 10
     max_repos_without_token: int = 5

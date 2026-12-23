@@ -22,6 +22,8 @@ export default function PrivacyNote() {
         </li>
         <li>
           The hosts, Cloudflare and Render, process your IP address to deliver the site.
+          To limit new roasts per visitor, the server also remembers it for up to an hour, in
+          memory only.
         </li>
         <li>
           Each result is saved with its public profile data, so that its link keeps working.

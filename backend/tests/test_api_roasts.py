@@ -23,7 +23,7 @@ class FakeGemini:
         self.error = error
         self.system_prompt = ""
 
-    async def write_roast(self, system_prompt, prompt, first_model=None):
+    async def write_roast(self, system_prompt, prompt, first_model=None, rounds=2):
         self.system_prompt = system_prompt
         if self.error:
             raise self.error

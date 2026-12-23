@@ -13,6 +13,8 @@ Both redeploy on every push to `main`. Neither needs a payment card.
 - Use separate GitHub and Gemini keys for the demo, so you can revoke them without breaking your
   local setup. GitHub counts its limit per account, so both GitHub tokens share it. Gemini counts
   per project, so a separate project gives the demo its own quota.
+- On the free tier, `gemini-helium` allows 20 requests a day. After that the Flash-Lite models take
+  over automatically. Saved reviews are reused for 24 hours and use none of this.
 - Keep billing **off** for the demo's Gemini project. It then can't cost money.
 
 ## 1. Create the keys

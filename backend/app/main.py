@@ -20,10 +20,10 @@ from app.github_client import (
     UserNotFound,
     parse_username,
 )
-from app.facts import build_facts
 from app.gemini import GeminiClient, GeminiError, GeminiQuotaReached
 from app.models import ErrorResponse, RoastRequest, RoastResponse, SignalsResponse
-from app.roaster import create_roast
+from app.rate_limit import RateLimiter, TooManyRequests
+from app.reviewer import review
 from app.scoring import score_signals
 from app.signals import extract_signals
 from app.storage import Storage, StorageError
@@ -56,8 +56,7 @@ async def require_proxy_secret(request: Request, call_next) -> Response:
         given = request.headers.get("x-proxy-secret", "")
         # Takes equally long for any wrong value, so timing gives nothing away.
         if not secrets.compare_digest(given.encode(), expected.encode()):
-            body = ErrorResponse(code="forbidden", message="Please use the website.")
-            return JSONResponse(body.model_dump(mode="json"), 403)
+            return _error_response(403, "forbidden", "Please use the website.")
     return await call_next(request)
 
 
@@ -74,30 +73,39 @@ GITHUB_ERRORS = {
 }
 
 
-@app.exception_handler(GitHubError)
-def handle_github_error(_: Request, error: GitHubError) -> JSONResponse:
-    status, code = GITHUB_ERRORS[type(error)]
-    retry_at = error.resets_at if isinstance(error, RateLimited) else None
+def _error_response(
+    status: int, code: str, message: str, retry_at: datetime | None = None
+) -> JSONResponse:
     headers = {}
     if retry_at:
         seconds = (retry_at - datetime.now(UTC)).total_seconds()
         headers["Retry-After"] = str(max(int(seconds), 1))
-    body = ErrorResponse(code=code, message=str(error), retry_at=retry_at)
+    body = ErrorResponse(code=code, message=message, retry_at=retry_at)
     return JSONResponse(body.model_dump(mode="json"), status, headers)
+
+
+@app.exception_handler(GitHubError)
+def handle_github_error(_: Request, error: GitHubError) -> JSONResponse:
+    status, code = GITHUB_ERRORS[type(error)]
+    retry_at = error.resets_at if isinstance(error, RateLimited) else None
+    return _error_response(status, code, str(error), retry_at)
 
 
 @app.exception_handler(GeminiError)
 def handle_gemini_error(_: Request, error: GeminiError) -> JSONResponse:
     is_quota = isinstance(error, GeminiQuotaReached)
     code = "ai_quota_reached" if is_quota else "ai_unavailable"
-    body = ErrorResponse(code=code, message=str(error))
-    return JSONResponse(body.model_dump(mode="json"), 503)
+    return _error_response(503, code, str(error))
 
 
 @app.exception_handler(StorageError)
 def handle_storage_error(_: Request, error: StorageError) -> JSONResponse:
-    body = ErrorResponse(code="storage_unavailable", message=str(error))
-    return JSONResponse(body.model_dump(mode="json"), 503)
+    return _error_response(503, "storage_unavailable", str(error))
+
+
+@app.exception_handler(TooManyRequests)
+def handle_too_many_requests(_: Request, error: TooManyRequests) -> JSONResponse:
+    return _error_response(429, "too_many_requests", str(error), error.retry_at)
 
 
 # --- Routes ---
@@ -114,10 +122,27 @@ async def get_gemini_client() -> AsyncIterator[GeminiClient]:
 
 
 storage = Storage(settings)
+limiter = RateLimiter(settings.new_roasts_per_hour)
 
 
 def get_storage() -> Storage:
     return storage
+
+
+def get_limiter() -> RateLimiter:
+    return limiter
+
+
+def get_visitor(request: Request) -> str:
+    """The visitor's IP address.
+
+    Behind our proxy every request comes from Cloudflare, which passes on the real
+    address. That header is trusted only if the proxy secret was checked first, since
+    otherwise anyone could write any address in it.
+    """
+    if settings.proxy_secret.get_secret_value():
+        return request.headers.get("x-visitor-ip", "unknown")
+    return request.client.host if request.client else "unknown"
 
 
 class HealthResponse(BaseModel):
@@ -135,16 +160,22 @@ ERROR_RESPONSES = {
     404: {"model": ErrorResponse, "description": "No such user"},
     422: {"model": ErrorResponse, "description": "The account is an organization"},
     502: {"model": ErrorResponse, "description": "GitHub could not be reached"},
+    429: {"model": ErrorResponse, "description": "Too many new roasts for one visitor"},
     503: {"model": ErrorResponse, "description": "A GitHub or AI limit was reached"},
 }
 
 
 @app.get("/api/signals/{username}", tags=["reviews"], responses=ERROR_RESPONSES)
 async def get_signals(
-    username: str, client: Annotated[GitHubClient, Depends(get_github_client)]
+    username: str,
+    client: Annotated[GitHubClient, Depends(get_github_client)],
+    limiter: Annotated[RateLimiter, Depends(get_limiter)],
+    visitor: Annotated[str, Depends(get_visitor)],
 ) -> SignalsResponse:
     """Signals and scores for one user, worked out by code without any AI."""
-    snapshot = await client.fetch_snapshot(parse_username(username))
+    username = parse_username(username)
+    limiter.add(visitor)
+    snapshot = await client.fetch_snapshot(username)
     signals = extract_signals(snapshot)
     return SignalsResponse(signals=signals, scores=score_signals(signals))
 
@@ -155,30 +186,27 @@ async def create_roast_for_user(
     github: Annotated[GitHubClient, Depends(get_github_client)],
     gemini: Annotated[GeminiClient, Depends(get_gemini_client)],
     storage: Annotated[Storage, Depends(get_storage)],
+    limiter: Annotated[RateLimiter, Depends(get_limiter)],
+    visitor: Annotated[str, Depends(get_visitor)],
 ) -> RoastResponse:
     """Review one profile and save the result.
 
+    Asking again within 24 hours returns the saved result, unless `refresh` is true.
     Every claim in the roast cites facts from the response.
     """
-    snapshot = await github.fetch_snapshot(parse_username(request.username))
-    signals = extract_signals(snapshot)
-    scores = score_signals(signals)
-    facts = build_facts(signals, scores)
-    roast, model = await create_roast(facts, request.tone, gemini)
-    result = RoastResponse(
-        tone=request.tone,
-        signals=signals,
-        scores=scores,
-        facts=facts,
-        roast=roast,
-        model=model,
-        created_at=datetime.now(UTC),
-    )
     try:
-        result.share_id = await storage.save(result)
-    except StorageError:
-        pass  # Already logged. A roast without a link is better than no roast.
-    return result
+        return await review(
+            parse_username(request.username),
+            request.tone,
+            request.refresh,
+            github,
+            gemini,
+            storage,
+            before_new_roast=lambda: limiter.add(visitor),
+        )
+    except GeminiError:
+        limiter.undo(visitor)
+        raise
 
 
 @app.get(
@@ -196,6 +224,5 @@ async def get_roast(
     """A saved result, exactly as it was when it was written."""
     result = await storage.load(share_id)
     if result is None:
-        body = ErrorResponse(code="roast_not_found", message="This result doesn't exist.")
-        return JSONResponse(body.model_dump(mode="json"), 404)
+        return _error_response(404, "roast_not_found", "This result doesn't exist.")
     return result
