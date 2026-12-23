@@ -203,3 +203,50 @@ class ErrorResponse(BaseModel):
     ]
     message: str
     retry_at: datetime | None = None
+
+
+class Fact(BaseModel):
+    """One checkable statement about the profile. The LLM may only use these."""
+
+    id: str  # "F1", "F2", ...
+    kind: str  # What it is about: "tests", "readme", "commits", ...
+    repo: str | None  # None when it is about the whole profile
+    tone: Literal["good", "bad", "neutral"]
+    text: str
+
+
+class Claim(BaseModel):
+    text: str
+    fact_ids: list[str]
+
+
+class Fix(BaseModel):
+    title: str
+    reason: str  # Why it matters here. Must be backed by the cited facts.
+    steps: str  # Advice on how to do it
+    effort: Literal["quick", "medium", "large"]
+    repo: str | None  # None when it is about the whole profile
+    fact_ids: list[str]
+
+
+class RepoFeedback(BaseModel):
+    repo: str
+    text: str
+    fact_ids: list[str]
+
+
+class Roast(BaseModel):
+    """What the LLM writes. Also the format it is asked to answer in."""
+
+    recruiter_view: list[Claim]  # What a recruiter notices in 30 seconds
+    roast: list[Claim]
+    fixes: list[Fix]  # Most important first
+    repo_feedback: list[RepoFeedback]
+
+
+class Rejection(BaseModel):
+    """A part of the roast that was removed, and why."""
+
+    section: Literal["recruiter_view", "roast", "fixes", "repo_feedback"]
+    text: str
+    reason: str
