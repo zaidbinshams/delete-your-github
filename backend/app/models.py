@@ -161,3 +161,45 @@ class Signals(BaseModel):
     profile: ProfileSignals
     repos: list[RepoSignals]
     fetched_at: datetime
+
+
+class Check(BaseModel):
+    """One line of the scoring rubric."""
+
+    id: str
+    label: str
+    points: float | None  # None when the data is unknown; it then doesn't count
+    max_points: int
+    detail: str  # The evidence, such as "2 of 5 repos have tests"
+
+
+class CategoryScore(BaseModel):
+    id: Literal[
+        "first_impression", "readme_quality", "project_depth", "consistency", "tech_signal"
+    ]
+    label: str
+    weight: int  # Share of the overall score, in percent
+    score: int | None  # 0 to 100, None if nothing in the category is known
+    checks: list[Check]
+
+
+class Scores(BaseModel):
+    overall: int | None
+    categories: list[CategoryScore]
+
+
+class SignalsResponse(BaseModel):
+    signals: Signals
+    scores: Scores
+
+
+class ErrorResponse(BaseModel):
+    code: Literal[
+        "invalid_username",
+        "user_not_found",
+        "not_a_user",
+        "github_rate_limited",
+        "github_unavailable",
+    ]
+    message: str
+    retry_at: datetime | None = None
