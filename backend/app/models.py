@@ -203,6 +203,8 @@ class ErrorResponse(BaseModel):
         "github_unavailable",
         "ai_quota_reached",
         "ai_unavailable",
+        "roast_not_found",
+        "storage_unavailable",
     ]
     message: str
     retry_at: datetime | None = None
@@ -271,3 +273,4 @@ class RoastResponse(BaseModel):
     roast: Roast
     model: str  # The Gemini model that wrote the roast
     created_at: datetime
+    share_id: str | None = None  # None if the result could not be saved

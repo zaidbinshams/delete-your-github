@@ -5,11 +5,11 @@ from pathlib import Path
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+BACKEND_FOLDER = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=ENV_FILE, extra="ignore")
+    model_config = SettingsConfigDict(env_file=BACKEND_FOLDER / ".env", extra="ignore")
 
     allowed_origins: list[str] = ["http://localhost:5173"]
 
@@ -29,6 +29,11 @@ class Settings(BaseSettings):
         "gemini-3.5-flash-lite",  # Its replacement
     ]
     gemini_timeout_seconds: float = 30  # Per model
+
+    # Where results are saved: Turso if set, otherwise a local file.
+    turso_database_url: str = ""
+    turso_auth_token: SecretStr = SecretStr("")
+    local_database: Path = BACKEND_FOLDER / "local.db"
 
     # Each analyzed repo costs 3 GitHub requests.
     max_repos_with_token: int = 10

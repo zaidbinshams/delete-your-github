@@ -5,8 +5,10 @@ from builders import make_details, make_snapshot
 from fastapi.testclient import TestClient
 from test_roaster import FACTS, GOOD
 
+from app.config import Settings
 from app.gemini import GeminiError, GeminiQuotaReached
-from app.main import app, get_gemini_client, get_github_client
+from app.main import app, get_gemini_client, get_github_client, get_storage
+from app.storage import Storage
 
 client = TestClient(app)
 
@@ -28,8 +30,15 @@ class FakeGemini:
         return GOOD.model_copy(deep=True), "test-model"
 
 
+def make_storage(**settings) -> Storage:
+    return Storage(Settings(_env_file=None, turso_database_url="", **settings))
+
+
 @pytest.fixture
-def use_gemini():
+def use_gemini(tmp_path):
+    storage = make_storage(local_database=tmp_path / "test.db")
+    app.dependency_overrides[get_storage] = lambda: storage
+
     def install(gemini: FakeGemini) -> FakeGemini:
         app.dependency_overrides[get_github_client] = FakeGitHub
         app.dependency_overrides[get_gemini_client] = lambda: gemini
@@ -92,3 +101,47 @@ def test_ai_errors_become_clear_responses(use_gemini, error, code):
 
     assert response.status_code == 503
     assert response.json()["code"] == code
+
+
+# --- Saved results ---
+
+
+def test_a_roast_can_be_opened_again_through_its_share_id(use_gemini):
+    use_gemini(FakeGemini())
+    created = client.post("/api/roasts", json={"username": "sam"}).json()
+
+    response = client.get(f"/api/roasts/{created['share_id']}")
+
+    assert response.status_code == 200
+    assert response.json() == created
+
+
+def test_unknown_share_id(use_gemini):
+    use_gemini(FakeGemini())
+
+    response = client.get("/api/roasts/nope")
+
+    assert response.status_code == 404
+    assert response.json()["code"] == "roast_not_found"
+
+
+@pytest.fixture
+def broken_storage(use_gemini, tmp_path):
+    use_gemini(FakeGemini())
+    # A folder can't be opened as a database file.
+    app.dependency_overrides[get_storage] = lambda: make_storage(local_database=tmp_path)
+
+
+def test_a_roast_survives_a_broken_database(broken_storage):
+    response = client.post("/api/roasts", json={"username": "sam"})
+
+    assert response.status_code == 200
+    assert response.json()["share_id"] is None
+    assert response.json()["roast"]["roast"]
+
+
+def test_broken_database_is_a_clear_error_when_opening_a_link(broken_storage):
+    response = client.get("/api/roasts/abc")
+
+    assert response.status_code == 503
+    assert response.json()["code"] == "storage_unavailable"

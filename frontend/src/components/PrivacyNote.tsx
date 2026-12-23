@@ -22,7 +22,12 @@ export default function PrivacyNote() {
         </li>
         <li>
           The hosts, Cloudflare and Render, process your IP address to deliver the site.
-          Results are not saved.
+        </li>
+        <li>
+          Each result is saved with its public profile data, so that its link keeps working.
+          Only people with the link can find it, and search engines are asked to ignore it. To
+          have results about you removed, open an{' '}
+          <a href="https://github.com/zaidbinshams/delete-your-github/issues">issue on GitHub</a>.
         </li>
       </ul>
     </details>

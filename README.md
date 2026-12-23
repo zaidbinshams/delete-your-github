@@ -23,7 +23,7 @@ npm install
 npm run dev
 ```
 
-The defaults work without any `.env` file. To change them, copy `.env.example` to `.env` in the relevant folder.
+Roasts need a Gemini key: copy `backend/.env.example` to `backend/.env` and add yours. Everything else in that file is optional. Results are saved in `backend/local.db`.
 
 ## Tests
 

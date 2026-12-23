@@ -4,7 +4,7 @@ import { RESULT } from '../test-data'
 import ResultView from './ResultView'
 
 beforeEach(() => {
-  render(<ResultView result={RESULT} />)
+  render(<ResultView result={RESULT} isNew />)
 })
 afterEach(cleanup)
 

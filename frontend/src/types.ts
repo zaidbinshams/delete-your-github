@@ -73,6 +73,8 @@ export interface RoastResponse {
   roast: Roast
   model: string
   created_at: string
+  /** null if the result could not be saved, so there is nothing to share. */
+  share_id: string | null
 }
 
 export type ErrorCode =
@@ -83,6 +85,8 @@ export type ErrorCode =
   | 'github_unavailable'
   | 'ai_quota_reached'
   | 'ai_unavailable'
+  | 'roast_not_found'
+  | 'storage_unavailable'
   // Sent by functions/api instead of the backend.
   | 'region_blocked'
   // Also set by the frontend itself.

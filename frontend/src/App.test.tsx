@@ -16,6 +16,7 @@ beforeEach(() => {
       : answerRoast(init!),
   )
   vi.stubGlobal('fetch', fetchMock)
+  window.history.replaceState(null, '', '/')
 })
 
 afterEach(() => {
@@ -147,4 +148,67 @@ test('cancel stops waiting and shows no error', async () => {
   expect(signal?.aborted).toBe(true)
   await screen.findByRole('button', { name: 'Roast this profile' })
   expect(screen.queryByRole('alert')).toBeNull()
+})
+
+// --- Share links ---
+
+function openPage(path: string) {
+  window.history.replaceState(null, '', path)
+  render(<App />)
+}
+
+test('a new result offers a link that can be copied', async () => {
+  const writeText = vi.fn(async () => {})
+  vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } })
+  answerRoast = async () => Response.json(RESULT)
+  render(<App />)
+  submit('octocat')
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Copy link' }))
+
+  await screen.findByText('Copied')
+  expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/r/abc123`)
+})
+
+test('says so when a result could not be saved', async () => {
+  answerRoast = async () => Response.json({ ...RESULT, share_id: null })
+  render(<App />)
+
+  submit('octocat')
+
+  await screen.findByText(/has no link to share/)
+  expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull()
+})
+
+test('a share link opens the saved result without asking for a new roast', async () => {
+  answerRoast = async () => Response.json(RESULT)
+
+  openPage('/r/abc123')
+
+  await screen.findByRole('heading', { name: /review of sam/ })
+  expect(roastRequests()).toEqual([])
+  expect(fetchMock.mock.calls.map(([url]) => String(url))).toContainEqual(
+    expect.stringMatching(/\/api\/roasts\/abc123$/),
+  )
+  expect(document.title).toContain('sam')
+})
+
+test('an unknown share link points to the form', async () => {
+  failWith(404, { code: 'roast_not_found', message: 'Not there.', retry_at: null })
+
+  openPage('/r/nope')
+
+  fireEvent.click(await screen.findByText('There is no result at this link'))
+  expect(await screen.findByLabelText(/GitHub username/)).toBeTruthy()
+})
+
+test('a share link can be retried when the server fails', async () => {
+  failWith(503, { code: 'storage_unavailable', message: 'Down.', retry_at: null })
+  openPage('/r/abc123')
+  const retry = await screen.findByRole('button', { name: 'Try again' })
+
+  answerRoast = async () => Response.json(RESULT)
+  fireEvent.click(retry)
+
+  await screen.findByRole('heading', { name: /review of sam/ })
 })

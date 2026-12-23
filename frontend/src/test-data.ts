@@ -78,5 +78,6 @@ export const RESULT: RoastResponse = {
     repo_feedback: [{ repo: 'todo-app', text: 'Popular, but untested.', fact_ids: ['F2'] }],
   },
   model: 'test-model',
-  created_at: '2026-01-01T00:00:00Z',
+  created_at: '2026-01-01T12:00:00Z',
+  share_id: 'abc123',
 }

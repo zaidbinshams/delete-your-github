@@ -2,7 +2,7 @@
 
 ```
 visitor → Cloudflare Pages (the website, plus functions/api: region check)
-              → Render (the backend in Docker) → GitHub API and Gemini API
+              → Render (the backend in Docker) → GitHub API, Gemini API and Turso (saved results)
 ```
 
 Both redeploy on every push to `main`. Neither needs a payment card.
@@ -25,6 +25,11 @@ Both redeploy on every push to `main`. Neither needs a payment card.
    ```bash
    python3 -c "import secrets; print(secrets.token_urlsafe(32))"
    ```
+
+4. **Turso:** in the [Turso dashboard](https://app.turso.tech), create a database in the region closest
+   to your Render server. Copy its URL (it starts with `libsql://`) and create a token for it with
+   read and write access. Choose a token that doesn't expire, or note the date: once it expires,
+   results are no longer saved. The app creates its own table on first use.
 
 Paste these straight into the dashboards below. They never go into the repo.
 
@@ -49,6 +54,8 @@ Paste these straight into the dashboards below. They never go into the repo.
    | `GEMINI_API_KEY` | the demo's Gemini key |
    | `GITHUB_TOKEN` | the demo's GitHub token |
    | `PROXY_SECRET` | the proxy secret |
+   | `TURSO_DATABASE_URL` | the database URL |
+   | `TURSO_AUTH_TOKEN` | the database token |
 
 4. Create the service. When it is live, check these two addresses:
    - `https://<service>.onrender.com/api/health` shows `{"status":"ok"}`
@@ -83,7 +90,8 @@ Paste these straight into the dashboards below. They never go into the repo.
 
 1. Open `https://<name>.pages.dev/api/health`. After a quiet period, give it a minute.
 2. Roast `octocat` on the website.
-3. If you have a VPN, connect through Germany and try again. You should see "Not available in your
+3. Copy the review's link and open it in a private window.
+4. If you have a VPN, connect through Germany and try again. You should see "Not available in your
    region".
 
 ## When something is wrong
@@ -93,7 +101,18 @@ Paste these straight into the dashboards below. They never go into the repo.
 | "Please use the website." on the website itself | `PROXY_SECRET` differs between Render and Cloudflare |
 | "Can't reach the server" | The backend is waking up, or `BACKEND_URL` is wrong |
 | The page loads but `/api/health` shows the website | The root directory isn't `frontend`, so `functions/` wasn't found |
+| "This review could not be saved" | The Turso URL or token is missing, wrong or expired. Render's log says which |
 | "Not available in your region" for everyone | Cloudflare isn't reporting a country. Check for a VPN or Tor first |
+
+## Removing someone's results
+
+Put the Turso URL and token in `backend/.env` for a moment, then run this from `backend/`:
+
+```bash
+.venv/bin/python -m scripts.delete_roasts <username>
+```
+
+Take them out again afterwards, so that local roasts go back to being saved in `backend/local.db`.
 
 ## Trying the production setup on your computer
 

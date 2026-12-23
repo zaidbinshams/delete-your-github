@@ -18,21 +18,30 @@ export class ApiError extends Error {
 }
 
 /** Ask for one roast in one tone. Throws an ApiError when it fails. */
-export async function requestRoast(
+export function requestRoast(
   username: string,
   tone: Tone,
   signal: AbortSignal,
 ): Promise<RoastResponse> {
+  return callApi('/api/roasts', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, tone }),
+    signal,
+  })
+}
+
+/** Open a saved result. Throws an ApiError when it fails. */
+export function loadRoast(shareId: string, signal: AbortSignal): Promise<RoastResponse> {
+  return callApi(`/api/roasts/${encodeURIComponent(shareId)}`, { signal })
+}
+
+async function callApi(path: string, init: RequestInit): Promise<RoastResponse> {
   let response: Response
   try {
-    response = await fetch(`${API_URL}/api/roasts`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username, tone }),
-      signal,
-    })
+    response = await fetch(API_URL + path, init)
   } catch (error) {
-    if (signal.aborted) throw error
+    if (init.signal?.aborted) throw error
     throw new ApiError('network', 'Check your connection and try again.')
   }
 

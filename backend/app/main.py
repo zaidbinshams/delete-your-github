@@ -26,6 +26,7 @@ from app.models import ErrorResponse, RoastRequest, RoastResponse, SignalsRespon
 from app.roaster import create_roast
 from app.scoring import score_signals
 from app.signals import extract_signals
+from app.storage import Storage, StorageError
 
 app = FastAPI(
     title="Delete Your GitHub API",
@@ -93,6 +94,12 @@ def handle_gemini_error(_: Request, error: GeminiError) -> JSONResponse:
     return JSONResponse(body.model_dump(mode="json"), 503)
 
 
+@app.exception_handler(StorageError)
+def handle_storage_error(_: Request, error: StorageError) -> JSONResponse:
+    body = ErrorResponse(code="storage_unavailable", message=str(error))
+    return JSONResponse(body.model_dump(mode="json"), 503)
+
+
 # --- Routes ---
 
 
@@ -104,6 +111,13 @@ async def get_github_client() -> AsyncIterator[GitHubClient]:
 async def get_gemini_client() -> AsyncIterator[GeminiClient]:
     async with GeminiClient(settings) as client:
         yield client
+
+
+storage = Storage(settings)
+
+
+def get_storage() -> Storage:
+    return storage
 
 
 class HealthResponse(BaseModel):
@@ -140,14 +154,18 @@ async def create_roast_for_user(
     request: RoastRequest,
     github: Annotated[GitHubClient, Depends(get_github_client)],
     gemini: Annotated[GeminiClient, Depends(get_gemini_client)],
+    storage: Annotated[Storage, Depends(get_storage)],
 ) -> RoastResponse:
-    """Review one profile. Every claim in the roast cites facts from the response."""
+    """Review one profile and save the result.
+
+    Every claim in the roast cites facts from the response.
+    """
     snapshot = await github.fetch_snapshot(parse_username(request.username))
     signals = extract_signals(snapshot)
     scores = score_signals(signals)
     facts = build_facts(signals, scores)
     roast, model = await create_roast(facts, request.tone, gemini)
-    return RoastResponse(
+    result = RoastResponse(
         tone=request.tone,
         signals=signals,
         scores=scores,
@@ -156,3 +174,28 @@ async def create_roast_for_user(
         model=model,
         created_at=datetime.now(UTC),
     )
+    try:
+        result.share_id = await storage.save(result)
+    except StorageError:
+        pass  # Already logged. A roast without a link is better than no roast.
+    return result
+
+
+@app.get(
+    "/api/roasts/{share_id}",
+    tags=["reviews"],
+    responses={
+        404: {"model": ErrorResponse, "description": "No such result"},
+        503: {"model": ErrorResponse, "description": "The database is unavailable"},
+    },
+    response_model=RoastResponse,
+)
+async def get_roast(
+    share_id: str, storage: Annotated[Storage, Depends(get_storage)]
+) -> RoastResponse | JSONResponse:
+    """A saved result, exactly as it was when it was written."""
+    result = await storage.load(share_id)
+    if result is None:
+        body = ErrorResponse(code="roast_not_found", message="This result doesn't exist.")
+        return JSONResponse(body.model_dump(mode="json"), 404)
+    return result
