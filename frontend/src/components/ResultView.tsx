@@ -47,12 +47,12 @@ export default function ResultView({ result }: { result: RoastResponse }) {
           The {tone} review of <code>{signals.profile.login}</code>
         </h2>
         <ScoreBoard scores={scores} />
+        <Claims title="The roast" claims={roast.roast} className="claims roast-lines" />
         <Claims
           title="What a recruiter notices in 30 seconds"
           claims={roast.recruiter_view}
           className="claims"
         />
-        <Claims title="The roast" claims={roast.roast} className="claims roast-lines" />
         {roast.fixes.length > 0 && <FixList fixes={roast.fixes} />}
         {signals.repos.length > 0 && (
           <RepoCards repos={signals.repos} feedback={roast.repo_feedback} />

@@ -68,6 +68,39 @@ test('fixes can be ticked off and back on', () => {
   expect(screen.getByText('0 of 2 done')).toBeTruthy()
 })
 
+test('sections follow the agreed order', () => {
+  const titles = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
+
+  expect(titles).toEqual([
+    'The roast',
+    'What a recruiter notices in 30 seconds',
+    'Fix these first',
+    'Repo by repo',
+  ])
+})
+
+test('fixes start as one line and open one by one', () => {
+  const first = screen.getByRole('button', { name: /Write a bio/ })
+  const details = document.getElementById(first.getAttribute('aria-controls')!)!
+  const otherSteps = screen.getByText('Start small.')
+  expect(first.getAttribute('aria-expanded')).toBe('false')
+  expect(details.hidden).toBe(true)
+
+  fireEvent.click(first)
+
+  expect(first.getAttribute('aria-expanded')).toBe('true')
+  expect(details.hidden).toBe(false)
+  expect(otherSteps.closest('[hidden]')).not.toBeNull()
+})
+
+test('all fixes can be opened and closed at once', () => {
+  fireEvent.click(screen.getByRole('button', { name: 'Open all' }))
+  expect(document.querySelectorAll('.fix-body[hidden]').length).toBe(0)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Close all' }))
+  expect(document.querySelectorAll('.fix-body[hidden]').length).toBe(2)
+})
+
 test('repo cards keep "no" and "unknown" apart', () => {
   const signals = within(card('todo-app'))
     .getAllByRole('listitem')

@@ -59,6 +59,23 @@ test('honest is the default tone', async () => {
   expect(roastRequests()).toEqual([{ username: 'octocat', tone: 'honest' }])
 })
 
+test('the form shrinks after a result and opens again with the same input', async () => {
+  answerRoast = async () => Response.json(RESULT)
+  render(<App />)
+  fireEvent.click(screen.getByLabelText(/Savage/))
+  submit('octocat')
+  await screen.findByRole('heading', { name: /review of sam/ })
+  expect(screen.queryByLabelText(/GitHub username/)).toBeNull()
+
+  fireEvent.click(screen.getByRole('button', { name: /Roast another profile/ }))
+
+  const input = screen.getByLabelText<HTMLInputElement>(/GitHub username/)
+  expect(input.value).toBe('octocat')
+  expect(document.activeElement).toBe(input)
+  expect(screen.getByLabelText<HTMLInputElement>(/Savage/).checked).toBe(true)
+  expect(screen.getByRole('heading', { name: /review of sam/ })).toBeTruthy()
+})
+
 test('a wrong username is reported at the field, which gets the focus', async () => {
   failWith(404, { code: 'user_not_found', message: 'No such user.', retry_at: null })
   render(<App />)
