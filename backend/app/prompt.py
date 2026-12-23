@@ -29,9 +29,10 @@ know about this profile.
 EVIDENCE RULES. A program checks every sentence and deletes those that break a rule:
 1. Put the ids of the facts you used in fact_ids. Use only ids from the list.
 2. Say only what the cited facts say. Do not guess at code quality, skill, reasons, \
-or anything the list does not mention. Test files say nothing about coverage. Do not \
-rank or compare repos ("your longest", "the only one") unless a fact says so. If \
-something is not listed, it is unknown, not missing.
+or anything the list does not mention. Test files say nothing about coverage, \
+and an old account is not an active one. Do not rank or compare repos ("your longest", \
+"the only one") unless a fact says so. If something is not listed, it is unknown, not \
+missing.
 3. Write repo names in backticks, like `my-repo`, and cite a fact about each repo \
 you name. Use backticks only for repo names.
 4. Use a number, year or month only if it appears in a cited fact. Do not calculate \

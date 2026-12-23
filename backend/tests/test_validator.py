@@ -34,6 +34,7 @@ FACTS = [
     fact("F11", "live_link", "good", "notes links to a live site: https://notes.dev", "notes"),
     fact("F12", "readme", "bad", "0 of 4 checked repos have a README of at least 150 words"),
     fact("F13", "readme_image", "bad", "todo-app has a README with no image", "todo-app"),
+    fact("F15", "account", "neutral", "The account is 15 years old"),
     fact("F14", "score", "neutral", "README quality score: 13 out of 100"),
 ]
 
@@ -89,6 +90,7 @@ def fix_problem(**changes) -> str | None:
         ("Not one of 4 repos: no README of at least 150 words.", ["F12"]),
         ("`notes` has a license, though it is no HTML5 or CC0 poetry.", ["F8"]),
         ("Not a single thing in `todo-app` has tests.", ["F3"]),
+        ("Your account is 15 years old.", ["F15"]),
         ("README quality: 13 out of 100. Ouch.", ["F14"]),
         ("This may be a cry for help: `todo-app` has no tests.", ["F3"]),
     ],
@@ -147,6 +149,7 @@ def test_every_generated_fact_is_accepted_as_its_own_evidence():
         ("`todo-app` has no screenshots.", ["F4"], '"screenshots"'),
         ("`todo-app` has no commits worth reading.", ["F4"], '"commits"'),
         ("`notes` has great test coverage.", ["F6"], '"test coverage"'),
+        ("You have been active for 15 years.", ["F15"], '"active for"'),
         # The opposite of what the facts say
         ("`notes` has no tests.", ["F6"], "say there is"),
         ("`notes` doesn't have a license.", ["F8"], "say there is"),
